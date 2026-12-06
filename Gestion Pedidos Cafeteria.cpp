@@ -177,10 +177,6 @@ public:
     }
 };
 
-int main() {
-
-    return 0;
-}
 enum Criterio { SIN_ORDEN = 0, POR_CODIGO = 1, POR_NOMBRE = 2, POR_PRECIO = 3 };
 
 string nombreCriterio(Criterio c) {
@@ -930,4 +926,86 @@ void mostrarHistorial(Sistema& s) {
     }
     s.historial.mostrar();
     cout << "\n  Total de operaciones: " << s.historial.getCantidad() << "\n";
+}
+void buscarEnArbol(Sistema& s) {
+    titulo("BUSCAR EN EL ÁRBOL");
+    if (s.arbol.estaVacio()) {
+        cout << "  El árbol está vacío.\n";
+        return;
+    }
+    int comparaciones = 0;
+    const Producto* p = s.arbol.buscar(leerEntero("Código a buscar: ", 1, 999999), comparaciones);
+    if (p == nullptr) cout << "\n  No se encontró el producto.\n";
+    else { cout << "\n"; fichaProducto(*p); }
+    cout << "  Nodos visitados: " << comparaciones << "\n";
+}
+
+void recorrido(Sistema& s, int tipo) {
+    const char* nombres[] = { "", "INORDEN (izq - raíz - der)", "PREORDEN (raíz - izq - der)",
+                             "POSTORDEN (izq - der - raíz)" };
+    titulo(string("RECORRIDO ") + nombres[tipo]);
+    if (s.arbol.estaVacio()) {
+        cout << "  El árbol está vacío.\n";
+        return;
+    }
+    encabezadoProductos();
+    if (tipo == 1) s.arbol.mostrarInorden();
+    else if (tipo == 2) s.arbol.mostrarPreorden();
+    else s.arbol.mostrarPostorden();
+    cout << "\n  Nodos: " << s.arbol.getCantidad() << "   |   Altura: " << s.arbol.getAltura() << "\n";
+}
+
+void menuArbol(Sistema& s) {
+    int op;
+    do {
+        titulo("ÁRBOL DE PRODUCTOS (ABB por código)");
+        cout << "  1. Insertar producto\n"
+            << "  2. Buscar producto por código\n"
+            << "  3. Mostrar recorrido inorden\n"
+            << "  4. Mostrar recorrido preorden\n"
+            << "  5. Mostrar recorrido postorden\n"
+            << "  0. Volver\n";
+        op = leerEntero("Opción: ", 0, 5);
+        switch (op) {
+        case 1: registrarProducto(s); pausar(); break;
+        case 2: buscarEnArbol(s);     pausar(); break;
+        case 3: case 4: case 5: recorrido(s, op - 2); pausar(); break;
+        }
+    } while (op != 0);
+}
+
+int main() {
+#ifdef _WIN32
+    system("chcp 65001 > nul");
+#endif
+    Sistema s;
+    int op;
+    do {
+        titulo("SISTEMA DE PRODUCTOS Y PEDIDOS");
+        cout << "  Productos: " << s.productos.getTamano()
+            << "  |  Pendientes: " << s.pendientes.getCantidad()
+            << "  |  Procesados: " << s.procesados.getCantidad() << "\n\n"
+            << "  1. Menú de productos\n"
+            << "  2. Ordenamiento y búsqueda\n"
+            << "  3. Registrar pedido\n"
+            << "  4. Atención de pedidos\n"
+            << "  5. Consultas de pedidos\n"
+            << "  6. Historial de operaciones\n"
+            << "  7. Árbol de productos\n"
+            << "  8. Cargar productos de ejemplo\n"
+            << "  0. Salir\n";
+        op = leerEntero("Opción: ", 0, 8);
+        switch (op) {
+        case 1: menuProductos(s);     break;
+        case 2: menuOrdenBusqueda(s); break;
+        case 3: registrarPedido(s);   pausar(); break;
+        case 4: menuAtencion(s);      break;
+        case 5: menuConsultas(s);     break;
+        case 6: mostrarHistorial(s);  pausar(); break;
+        case 7: menuArbol(s);         break;
+        case 8: cargarEjemplos(s);    pausar(); break;
+        }
+    } while (op != 0);
+    cout << "\n  ¡Hasta luego!\n";
+    return 0;
 }
