@@ -332,3 +332,97 @@ public:
         return nullptr;
     }
 };
+class ListaPedidos {
+    NodoPedido* cabeza;
+    int cantidad;
+
+public:
+    ListaPedidos() : cabeza(nullptr), cantidad(0) {}
+    ~ListaPedidos() {
+        while (cabeza != nullptr) {
+            NodoPedido* aux = cabeza;
+            cabeza = cabeza->siguiente;
+            delete aux;
+        }
+    }
+    ListaPedidos(const ListaPedidos&) = delete;
+    ListaPedidos& operator=(const ListaPedidos&) = delete;
+
+    void agregar(const Pedido& p) {
+        NodoPedido* nuevo = new NodoPedido(p);
+        if (cabeza == nullptr) {
+            cabeza = nuevo;
+        }
+        else {
+            NodoPedido* n = cabeza;
+            while (n->siguiente != nullptr) n = n->siguiente;
+            n->siguiente = nuevo;
+        }
+        cantidad++;
+    }
+
+    void mostrar() const {
+        for (NodoPedido* n = cabeza; n != nullptr; n = n->siguiente) mostrarPedido(n->dato);
+    }
+
+    Pedido* buscar(int numero) {
+        for (NodoPedido* n = cabeza; n != nullptr; n = n->siguiente)
+            if (n->dato.numero == numero) return &n->dato;
+        return nullptr;
+    }
+
+    bool eliminar(int numero) {
+        NodoPedido* anterior = nullptr;
+        NodoPedido* actual = cabeza;
+        while (actual != nullptr && actual->dato.numero != numero) {
+            anterior = actual;
+            actual = actual->siguiente;
+        }
+        if (actual == nullptr) return false;
+        if (anterior == nullptr) cabeza = actual->siguiente;
+        else anterior->siguiente = actual->siguiente;
+        delete actual;
+        cantidad--;
+        return true;
+    }
+
+    bool estaVacia() const { return cabeza == nullptr; }
+    int getCantidad() const { return cantidad; }
+};
+
+struct NodoOperacion {
+    string hora;
+    string descripcion;
+    NodoOperacion* siguiente;
+};
+
+class PilaHistorial {
+    NodoOperacion* tope;
+    int cantidad;
+
+public:
+    PilaHistorial() : tope(nullptr), cantidad(0) {}
+    ~PilaHistorial() {
+        while (tope != nullptr) {
+            NodoOperacion* aux = tope;
+            tope = tope->siguiente;
+            delete aux;
+        }
+    }
+    PilaHistorial(const PilaHistorial&) = delete;
+    PilaHistorial& operator=(const PilaHistorial&) = delete;
+
+    void apilar(const string& descripcion) {
+        tope = new NodoOperacion{ horaActual(), descripcion, tope };
+        cantidad++;
+    }
+
+    void mostrar() const {
+        int i = cantidad;
+        for (NodoOperacion* n = tope; n != nullptr; n = n->siguiente, i--)
+            cout << "  " << setw(3) << i << ". [" << n->hora << "] " << n->descripcion << "\n";
+    }
+
+    bool estaVacia() const { return tope == nullptr; }
+    int getCantidad() const { return cantidad; }
+};
