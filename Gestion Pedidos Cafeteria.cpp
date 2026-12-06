@@ -712,3 +712,222 @@ void menuOrdenBusqueda(Sistema& s) {
         }
     } while (op != 0);
 }
+void registrarPedido(Sistema& s) {
+    titulo("REGISTRAR PEDIDO");
+    if (s.productos.estaVacio()) {
+        cout << "  Primero registra productos.\n";
+        return;
+    }
+    cout << "  Productos disponibles:\n\n";
+    encabezadoProductos();
+    int disponibles = 0;
+    for (int i = 0; i < s.productos.getTamano(); i++) {
+        if (s.productos.obtener(i).disponible) {
+            mostrarProducto(s.productos.obtener(i));
+            disponibles++;
+        }
+    }
+    if (disponibles == 0) {
+        cout << "  (ninguno)\n\n  No hay productos disponibles para pedir.\n";
+        return;
+    }
+    cout << "\n";
+
+    int codigo = leerEntero("Código del producto: ", 1, 999999);
+    const Producto* prod = s.arbol.buscar(codigo);
+    if (prod == nullptr) {
+        cout << "  ! No existe un producto con ese código.\n";
+        return;
+    }
+    if (!prod->disponible) {
+        cout << "  ! El producto \"" << prod->nombre << "\" no está disponible.\n";
+        return;
+    }
+
+    Pedido p;
+    p.numero = s.siguienteNumeroPedido++;
+    p.cliente = leerTexto("Nombre del cliente: ");
+    p.codigoProducto = prod->codigo;
+    p.nombreProducto = prod->nombre;
+    p.cantidad = leerEntero("Cantidad: ", 1, 100000);
+    p.precioUnitario = prod->precio;
+    p.total = p.cantidad * p.precioUnitario;
+    p.estado = "Pendiente";
+
+    s.pendientes.encolar(p);
+    s.historial.apilar("Pedido #" + to_string(p.numero) + " registrado (" + p.cliente +
+        ", " + to_string(p.cantidad) + " x " + p.nombreProducto + ")");
+
+    cout << "\n  Pedido agregado a la cola:\n";
+    fichaPedido(p);
+    cout << "  Posición en la cola: " << s.pendientes.getCantidad() << "\n";
+}
+
+void verPendientes(Sistema& s) {
+    titulo("PEDIDOS PENDIENTES (COLA)");
+    if (s.pendientes.estaVacia()) {
+        cout << "  No hay pedidos pendientes.\n";
+        return;
+    }
+    encabezadoPedidos();
+    s.pendientes.mostrar();
+    cout << "\n  Pendientes: " << s.pendientes.getCantidad()
+        << "   |   Sigue: pedido #" << s.pendientes.verFrente()->numero << "\n";
+}
+
+void verSiguiente(Sistema& s) {
+    titulo("SIGUIENTE PEDIDO A ATENDER");
+    Pedido* p = s.pendientes.verFrente();
+    if (p == nullptr) {
+        cout << "  No hay pedidos pendientes.\n";
+        return;
+    }
+    fichaPedido(*p);
+}
+
+void atenderPedido(Sistema& s) {
+    titulo("ATENDER PEDIDO (FIFO)");
+    Pedido p;
+    if (!s.pendientes.desencolar(p)) {
+        cout << "  No hay pedidos pendientes.\n";
+        return;
+    }
+    p.estado = "Entregado";
+    s.procesados.agregar(p);
+    s.historial.apilar("Pedido #" + to_string(p.numero) + " atendido y entregado a " + p.cliente);
+
+    cout << "  Pedido atendido:\n";
+    fichaPedido(p);
+    cout << "\n  Pendientes restantes: " << s.pendientes.getCantidad() << "\n";
+    if (Pedido* sig = s.pendientes.verFrente())
+        cout << "  Siguiente en la cola: pedido #" << sig->numero << " (" << sig->cliente << ")\n";
+}
+
+void menuAtencion(Sistema& s) {
+    int op;
+    do {
+        titulo("ATENCIÓN DE PEDIDOS");
+        cout << "  Pendientes en cola: " << s.pendientes.getCantidad() << "\n\n"
+            << "  1. Ver pedidos pendientes\n"
+            << "  2. Ver siguiente pedido\n"
+            << "  3. Atender siguiente pedido\n"
+            << "  0. Volver\n";
+        op = leerEntero("Opción: ", 0, 3);
+        switch (op) {
+        case 1: verPendientes(s); pausar(); break;
+        case 2: verSiguiente(s);  pausar(); break;
+        case 3: atenderPedido(s); pausar(); break;
+        }
+    } while (op != 0);
+}
+
+Pedido* buscarPedido(Sistema& s, int numero) {
+    Pedido* p = s.pendientes.buscar(numero);
+    return p ? p : s.procesados.buscar(numero);
+}
+
+void mostrarTodosPedidos(Sistema& s) {
+    titulo("TODOS LOS PEDIDOS");
+    if (s.pendientes.estaVacia() && s.procesados.estaVacia()) {
+        cout << "  No hay pedidos registrados.\n";
+        return;
+    }
+    encabezadoPedidos();
+    s.procesados.mostrar();
+    s.pendientes.mostrar();
+    cout << "\n  Procesados: " << s.procesados.getCantidad()
+        << "   |   Pendientes: " << s.pendientes.getCantidad() << "\n";
+}
+
+void mostrarProcesados(Sistema& s) {
+    titulo("PEDIDOS PROCESADOS (LISTA ENLAZADA)");
+    if (s.procesados.estaVacia()) {
+        cout << "  No hay pedidos procesados.\n";
+        return;
+    }
+    encabezadoPedidos();
+    s.procesados.mostrar();
+    cout << "\n  Procesados: " << s.procesados.getCantidad() << "\n";
+}
+
+void buscarPedidoPorNumero(Sistema& s) {
+    titulo("BUSCAR PEDIDO");
+    Pedido* p = buscarPedido(s, leerEntero("Número de pedido: ", 1, 1000000));
+    if (p == nullptr) {
+        cout << "  No existe un pedido con ese número.\n";
+        return;
+    }
+    cout << "\n";
+    fichaPedido(*p);
+}
+
+void consultarEstado(Sistema& s) {
+    titulo("CONSULTAR ESTADO DE PEDIDO");
+    int numero = leerEntero("Número de pedido: ", 1, 1000000);
+    Pedido* p = buscarPedido(s, numero);
+    if (p == nullptr) {
+        cout << "  No existe un pedido con ese número.\n";
+        return;
+    }
+    cout << "\n  El pedido #" << numero << " de " << p->cliente << " está: " << p->estado << "\n";
+}
+
+void eliminarProcesado(Sistema& s) {
+    titulo("ELIMINAR PEDIDO PROCESADO");
+    if (s.procesados.estaVacia()) {
+        cout << "  No hay pedidos procesados.\n";
+        return;
+    }
+    encabezadoPedidos();
+    s.procesados.mostrar();
+    cout << "\n";
+    int numero = leerEntero("Número del pedido a eliminar: ", 1, 1000000);
+    if (s.pendientes.buscar(numero) != nullptr) {
+        cout << "  ! Ese pedido sigue pendiente; solo se eliminan pedidos procesados.\n";
+        return;
+    }
+    if (s.procesados.buscar(numero) == nullptr) {
+        cout << "  No existe un pedido procesado con ese número.\n";
+        return;
+    }
+    if (!leerSiNo("¿Eliminar el pedido #" + to_string(numero) + "?")) {
+        cout << "  Operación cancelada.\n";
+        return;
+    }
+    s.procesados.eliminar(numero);
+    s.historial.apilar("Pedido procesado #" + to_string(numero) + " eliminado");
+    cout << "  Pedido #" << numero << " eliminado de la lista de procesados.\n";
+}
+
+void menuConsultas(Sistema& s) {
+    int op;
+    do {
+        titulo("CONSULTAS DE PEDIDOS");
+        cout << "  1. Mostrar todos los pedidos\n"
+            << "  2. Mostrar pendientes\n"
+            << "  3. Mostrar procesados\n"
+            << "  4. Buscar pedido por número\n"
+            << "  5. Consultar estado de un pedido\n"
+            << "  6. Eliminar pedido procesado\n"
+            << "  0. Volver\n";
+        op = leerEntero("Opción: ", 0, 6);
+        switch (op) {
+        case 1: mostrarTodosPedidos(s);   pausar(); break;
+        case 2: verPendientes(s);         pausar(); break;
+        case 3: mostrarProcesados(s);     pausar(); break;
+        case 4: buscarPedidoPorNumero(s); pausar(); break;
+        case 5: consultarEstado(s);       pausar(); break;
+        case 6: eliminarProcesado(s);     pausar(); break;
+        }
+    } while (op != 0);
+}
+
+void mostrarHistorial(Sistema& s) {
+    titulo("HISTORIAL (más reciente primero)");
+    if (s.historial.estaVacia()) {
+        cout << "  No hay operaciones registradas.\n";
+        return;
+    }
+    s.historial.mostrar();
+    cout << "\n  Total de operaciones: " << s.historial.getCantidad() << "\n";
+}
