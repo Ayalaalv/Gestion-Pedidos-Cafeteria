@@ -520,3 +520,195 @@ struct Sistema {
     int siguienteNumeroPedido = 1;
     Criterio ordenActual = SIN_ORDEN;
 };
+bool agregarProducto(Sistema& s, const Producto& p) {
+    if (s.arbol.buscar(p.codigo) != nullptr) return false;
+    s.productos.agregar(p);
+    s.arbol.insertar(p);
+    s.ordenActual = SIN_ORDEN;
+    s.historial.apilar("Producto registrado: " + to_string(p.codigo) + " - " + p.nombre);
+    return true;
+}
+
+void registrarProducto(Sistema& s) {
+    titulo("REGISTRAR PRODUCTO");
+    Producto p;
+    p.codigo = leerEntero("Código (1-999999): ", 1, 999999);
+    if (s.arbol.buscar(p.codigo) != nullptr) {
+        cout << "  ! Ya existe un producto con el código " << p.codigo << ".\n";
+        return;
+    }
+    p.nombre = leerTexto("Nombre: ");
+    p.categoria = leerTexto("Categoría: ");
+    p.precio = leerDecimal("Precio: ", 0.0);
+    p.disponible = leerSiNo("¿Disponible?");
+    agregarProducto(s, p);
+    cout << "\n  Producto registrado (arreglo: " << s.productos.getTamano() << "/"
+        << s.productos.getCapacidad() << " posiciones usadas; también insertado en el árbol).\n";
+}
+
+void listarProductos(Sistema& s) {
+    titulo("LISTA DE PRODUCTOS");
+    if (s.productos.estaVacio()) {
+        cout << "  No hay productos registrados.\n";
+        return;
+    }
+    cout << "  Orden actual: " << nombreCriterio(s.ordenActual) << "\n\n";
+    encabezadoProductos();
+    for (int i = 0; i < s.productos.getTamano(); i++) mostrarProducto(s.productos.obtener(i));
+    cout << "\n  Total: " << s.productos.getTamano() << " producto(s).\n";
+}
+
+void consultarProducto(Sistema& s) {
+    titulo("CONSULTAR PRODUCTO");
+    if (s.productos.estaVacio()) {
+        cout << "  No hay productos registrados.\n";
+        return;
+    }
+    Producto clave;
+    clave.codigo = leerEntero("Código del producto: ", 1, 999999);
+    int comp = 0;
+    int i = busquedaSecuencial(s.productos, clave, POR_CODIGO, 0, comp);
+    if (i == -1) {
+        cout << "  No existe un producto con ese código.\n";
+        return;
+    }
+    cout << "\n";
+    fichaProducto(s.productos.obtener(i));
+}
+
+void cargarEjemplos(Sistema& s) {
+    titulo("CARGAR DATOS DE EJEMPLO");
+    Producto ejemplos[] = {
+        { 105, "Hamburguesa clásica", "Comida",  8.50, true },
+        { 102, "Café americano",      "Bebidas", 2.25, true },
+        { 110, "Pizza personal",      "Comida",  9.75, true },
+        { 101, "Agua mineral",        "Bebidas", 1.50, true },
+        { 108, "Pastel de chocolate", "Postres", 4.00, false },
+        { 103, "Ensalada César",      "Comida",  6.80, true },
+        { 112, "Té helado",           "Bebidas", 2.25, true },
+    };
+    int agregados = 0;
+    for (const Producto& p : ejemplos)
+        if (agregarProducto(s, p)) agregados++;
+    cout << "  Se agregaron " << agregados << " producto(s) de ejemplo"
+        << (agregados < 7 ? " (los demás ya existían)" : "") << ".\n";
+}
+
+void menuProductos(Sistema& s) {
+    int op;
+    do {
+        titulo("MENÚ DE PRODUCTOS");
+        cout << "  1. Registrar producto\n"
+            << "  2. Listar productos\n"
+            << "  3. Consultar producto por código\n"
+            << "  0. Volver\n";
+        op = leerEntero("Opción: ", 0, 3);
+        switch (op) {
+        case 1: registrarProducto(s); pausar(); break;
+        case 2: listarProductos(s);   pausar(); break;
+        case 3: consultarProducto(s); pausar(); break;
+        }
+    } while (op != 0);
+}
+
+Criterio elegirCriterio() {
+    cout << "  Criterio:  1. Código   2. Nombre   3. Precio\n";
+    return (Criterio)leerEntero("Elige el criterio: ", 1, 3);
+}
+
+Producto leerClave(Criterio c) {
+    Producto clave;
+    switch (c) {
+    case POR_CODIGO: clave.codigo = leerEntero("Código a buscar: ", 1, 999999); break;
+    case POR_NOMBRE: clave.nombre = leerTexto("Nombre a buscar: ");             break;
+    case POR_PRECIO: clave.precio = leerDecimal("Precio a buscar: ", 0.0);      break;
+    default: break;
+    }
+    return clave;
+}
+
+void ordenar(Sistema& s, Criterio c) {
+    quickSort(s.productos, 0, s.productos.getTamano() - 1, c);
+    s.ordenActual = c;
+    s.historial.apilar("Productos ordenados por " + nombreCriterio(c) + " (QuickSort)");
+}
+
+void ordenarProductos(Sistema& s) {
+    titulo("ORDENAR PRODUCTOS (QuickSort)");
+    if (s.productos.estaVacio()) {
+        cout << "  No hay productos registrados.\n";
+        return;
+    }
+    ordenar(s, elegirCriterio());
+    cout << "\n  Productos ordenados por " << nombreCriterio(s.ordenActual) << ":\n\n";
+    encabezadoProductos();
+    for (int i = 0; i < s.productos.getTamano(); i++) mostrarProducto(s.productos.obtener(i));
+}
+
+void buscarSecuencial(Sistema& s) {
+    titulo("BÚSQUEDA SECUENCIAL");
+    if (s.productos.estaVacio()) {
+        cout << "  No hay productos registrados.\n";
+        return;
+    }
+    Criterio c = elegirCriterio();
+    Producto clave = leerClave(c);
+    int comparaciones = 0, encontrados = 0;
+    for (int i = busquedaSecuencial(s.productos, clave, c, 0, comparaciones); i != -1;
+        i = busquedaSecuencial(s.productos, clave, c, i + 1, comparaciones)) {
+        if (encontrados == 0) { cout << "\n"; encabezadoProductos(); }
+        mostrarProducto(s.productos.obtener(i));
+        encontrados++;
+    }
+    if (encontrados == 0) cout << "\n  No se encontraron coincidencias.\n";
+    else cout << "\n  Coincidencias: " << encontrados << "\n";
+    cout << "  Comparaciones realizadas: " << comparaciones << "\n";
+}
+
+void buscarBinaria(Sistema& s) {
+    titulo("BÚSQUEDA BINARIA");
+    if (s.productos.estaVacio()) {
+        cout << "  No hay productos registrados.\n";
+        return;
+    }
+    Criterio c = elegirCriterio();
+    if (s.ordenActual != c) {
+        ordenar(s, c);
+        cout << "  (Se ordenaron los productos por " << nombreCriterio(c)
+            << " antes de buscar, como requiere la búsqueda binaria)\n";
+    }
+    Producto clave = leerClave(c);
+    int comparaciones = 0;
+    int i = busquedaBinaria(s.productos, clave, c, comparaciones);
+    if (i == -1) {
+        cout << "\n  No se encontraron coincidencias.\n";
+    }
+    else {
+        int ini = i, fin = i;
+        while (ini > 0 && comparar(s.productos.obtener(ini - 1), clave, c) == 0) ini--;
+        while (fin < s.productos.getTamano() - 1 && comparar(s.productos.obtener(fin + 1), clave, c) == 0) fin++;
+        cout << "\n";
+        encabezadoProductos();
+        for (int k = ini; k <= fin; k++) mostrarProducto(s.productos.obtener(k));
+        cout << "\n  Coincidencias: " << (fin - ini + 1) << " (encontrado en la posición " << i << ")\n";
+    }
+    cout << "  Comparaciones de la búsqueda binaria: " << comparaciones << "\n";
+}
+
+void menuOrdenBusqueda(Sistema& s) {
+    int op;
+    do {
+        titulo("ORDENAMIENTO Y BÚSQUEDA");
+        cout << "  Orden actual: " << nombreCriterio(s.ordenActual) << "\n\n"
+            << "  1. Ordenar productos (QuickSort)\n"
+            << "  2. Búsqueda secuencial\n"
+            << "  3. Búsqueda binaria\n"
+            << "  0. Volver\n";
+        op = leerEntero("Opción: ", 0, 3);
+        switch (op) {
+        case 1: ordenarProductos(s); pausar(); break;
+        case 2: buscarSecuencial(s); pausar(); break;
+        case 3: buscarBinaria(s);    pausar(); break;
+        }
+    } while (op != 0);
+}
