@@ -426,3 +426,97 @@ public:
     bool estaVacia() const { return tope == nullptr; }
     int getCantidad() const { return cantidad; }
 };
+struct NodoArbol {
+    Producto dato;
+    NodoArbol* izquierdo;
+    NodoArbol* derecho;
+    explicit NodoArbol(const Producto& p) : dato(p), izquierdo(nullptr), derecho(nullptr) {}
+};
+
+class ArbolProductos {
+    NodoArbol* raiz;
+    int cantidad;
+
+    bool insertar(NodoArbol*& nodo, const Producto& p) {
+        if (nodo == nullptr) {
+            nodo = new NodoArbol(p);
+            return true;
+        }
+        if (p.codigo < nodo->dato.codigo) return insertar(nodo->izquierdo, p);
+        if (p.codigo > nodo->dato.codigo) return insertar(nodo->derecho, p);
+        return false;
+    }
+
+    void inorden(NodoArbol* n) const {
+        if (!n) return;
+        inorden(n->izquierdo);
+        mostrarProducto(n->dato);
+        inorden(n->derecho);
+    }
+    void preorden(NodoArbol* n) const {
+        if (!n) return;
+        mostrarProducto(n->dato);
+        preorden(n->izquierdo);
+        preorden(n->derecho);
+    }
+    void postorden(NodoArbol* n) const {
+        if (!n) return;
+        postorden(n->izquierdo);
+        postorden(n->derecho);
+        mostrarProducto(n->dato);
+    }
+    int altura(NodoArbol* n) const {
+        if (!n) return 0;
+        int a = altura(n->izquierdo), b = altura(n->derecho);
+        return 1 + (a > b ? a : b);
+    }
+    void destruir(NodoArbol* n) {
+        if (!n) return;
+        destruir(n->izquierdo);
+        destruir(n->derecho);
+        delete n;
+    }
+
+public:
+    ArbolProductos() : raiz(nullptr), cantidad(0) {}
+    ~ArbolProductos() { destruir(raiz); }
+    ArbolProductos(const ArbolProductos&) = delete;
+    ArbolProductos& operator=(const ArbolProductos&) = delete;
+
+    bool insertar(const Producto& p) {
+        bool ok = insertar(raiz, p);
+        if (ok) cantidad++;
+        return ok;
+    }
+
+    const Producto* buscar(int codigo, int& comparaciones) const {
+        NodoArbol* n = raiz;
+        while (n != nullptr) {
+            comparaciones++;
+            if (codigo == n->dato.codigo) return &n->dato;
+            n = (codigo < n->dato.codigo) ? n->izquierdo : n->derecho;
+        }
+        return nullptr;
+    }
+    const Producto* buscar(int codigo) const {
+        int ignorar = 0;
+        return buscar(codigo, ignorar);
+    }
+
+    void mostrarInorden() const { inorden(raiz); }
+    void mostrarPreorden() const { preorden(raiz); }
+    void mostrarPostorden() const { postorden(raiz); }
+    int getAltura() const { return altura(raiz); }
+    int getCantidad() const { return cantidad; }
+    bool estaVacio() const { return raiz == nullptr; }
+};
+
+struct Sistema {
+    ArregloProductos productos;
+    ArbolProductos arbol;
+    ColaPedidos pendientes;
+    ListaPedidos procesados;
+    PilaHistorial historial;
+    int siguienteNumeroPedido = 1;
+    Criterio ordenActual = SIN_ORDEN;
+};
